@@ -73,13 +73,13 @@
   .tags span { font-size: 12px; font-weight: 600; color: var(--blue-dark); background: var(--blue-soft); border-radius: 999px; padding: 3px 9px; }
 
   /* 강점 지도 */
-  .radarBox { margin-top: 6px; }
+  /* 그래프는 카드 좌우 여백까지 넓혀 크게 보이게 함 */
+  .radarBox { margin: 8px -14px 0; }
   .radar { width: 100%; height: auto; display: block; }
-  .legend { display: flex; justify-content: center; gap: 14px; font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .legend { display: flex; justify-content: center; gap: 14px; font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 10px; }
   .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
   .legend .s::before { background: var(--blue); }
-  .legend .w::before { background: var(--amber); }
-  .sw { margin-top: 16px; display: grid; gap: 8px; }
+  .legend .w::before { background: var(--amber); }  .sw { margin-top: 16px; display: grid; gap: 8px; }
   .swItem { border-radius: 14px; padding: 13px 14px; font-size: 14.5px; line-height: 1.65; color: var(--ink); }
   .swItem b { display: inline-block; font-size: 12px; font-weight: 800; border-radius: 6px; padding: 2px 8px; margin-bottom: 6px; color: #fff; }
   .swItem.s { background: var(--blue-soft); }
@@ -161,9 +161,8 @@
         <section class="card">
           <h3 class="cTitle"><i>4</i>강점과 보완점</h3>
           <div class="radarBox">
-            <svg class="radar" id="radar" viewBox="0 0 340 300" role="img" aria-label="강점과 보완점: 다섯 가지 힘의 이달 수준"></svg>
-            <div class="legend"><span class="s">이달의 강점</span><span class="w">보완점</span></div>
-          </div>
+            <svg class="radar" id="radar" viewBox="0 0 370 304" role="img" aria-label="강점과 보완점: 다섯 가지 힘의 이달 수준"></svg>
+            <div class="legend"><span class="s">이달의 강점</span><span class="w">보완점</span></div>          </div>
           <div class="sw">
             <p class="swItem s"><b>강점</b><br><span id="afterStrength"></span></p>
             <p class="swItem w"><b>보완점</b><br><span id="afterWeak"></span></p>
@@ -319,8 +318,16 @@
   const maxI = AXES.reduce((m, a, i) => (a.v > AXES[m].v ? i : m), 0);
   const minI = AXES.reduce((m, a, i) => (a.v < AXES[m].v ? i : m), 0);
   const BLUE = "#2F7BEA", AMBER = "#E8890C";
+  // 수준별 배지 색(강점·보완점이 아닌 항목용)
+  const LEVEL_STYLE = {
+    "탁월": { bg: "#2F7BEA", fg: "#FFFFFF" },
+    "우수": { bg: "#DCEAFD", fg: "#1D5FC4" },
+    "보통": { bg: "#ECEFF4", fg: "#4B5563" },
+    "성장 중": { bg: "#FFEBCC", fg: "#B86A00" },
+  };
 
-  const cx = 170, cy = 152, R = 82, N = AXES.length;
+  // 그래프 크기: 반지름 102(이전 82). 글자 자리를 위해 viewBox 370×304
+  const cx = 185, cy = 162, R = 102, N = AXES.length;
   const pt = (i, r) => {
     const ang = (-90 + (360 / N) * i) * Math.PI / 180;
     return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
@@ -348,21 +355,27 @@
       svg += `<circle cx="${x}" cy="${y}" r="4" fill="#fff" stroke="${BLUE}" stroke-width="2"/>`;
     }
   });
-  // 축 이름 + 수준 단어
+  // 축 이름(2줄) + 수준 배지
+  // 배지 = 둥근 알약 안에 수준 단어
+  // 강점 항목은 파랑, 보완점 항목은 주황으로 채우고, 나머지는 수준별 연한 색
   AXES.forEach((a, i) => {
-    const [x, y] = pt(i, R + 16);
+    const [x, y] = pt(i, R + 12);
     const cos = Math.cos((-90 + (360 / N) * i) * Math.PI / 180);
     const anchor = cos > 0.3 ? "start" : cos < -0.3 ? "end" : "middle";
-    const lines = [...a.name, levelWord(a.v)];
     const lh = 15;
-    // 위쪽 축은 글자를 위로 쌓고, 나머지는 가운데·아래 기준
-    const startY = i === 0 ? y - lh * (lines.length - 1) : y > cy + 10 ? y + 4 : y - lh / 2;
-    const color = i === maxI ? BLUE : i === minI ? AMBER : "#3B4352";
-    svg += `<text text-anchor="${anchor}" font-size="12" font-family="inherit">` +
-      lines.map((t, j) => {
-        const isLv = j === lines.length - 1;
-        return `<tspan x="${x}" y="${startY + j * lh}" fill="${isLv ? color : "#3B4352"}" font-weight="${isLv ? 800 : 600}">${isLv && (i === maxI || i === minI) ? (i === maxI ? "★ " : "◎ ") + t : t}</tspan>`;
-      }).join("") + `</text>`;
+    const word = levelWord(a.v);
+    const st = i === maxI ? { bg: BLUE, fg: "#FFFFFF" } : i === minI ? { bg: AMBER, fg: "#FFFFFF" } : LEVEL_STYLE[word];
+    // 배지 크기: 좌우 여백 + 글자(대략 10.5px × 글자 수)
+    const tw = word.replace(/\s/g, "").length * 10.5 + (word.includes(" ") ? 3 : 0);
+    const bw = 9 + tw + 9, bh = 20;
+    // 이름 2줄 + 배지 높이(41). 위쪽 축은 위로 쌓고, 아래쪽은 아래로, 옆은 가운데 맞춤
+    const startY = i === 0 ? y - 37 : y > cy + 10 ? y + 4 : y - 14;
+    svg += `<text text-anchor="${anchor}" font-size="12" font-weight="600" fill="#3B4352" font-family="inherit">` +
+      a.name.map((t, j) => `<tspan x="${x}" y="${startY + j * lh}">${t}</tspan>`).join("") + `</text>`;
+    const bx = anchor === "start" ? x : anchor === "end" ? x - bw : x - bw / 2;
+    const by = startY + lh + 6;
+    svg += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="10" fill="${st.bg}"/>`;
+    svg += `<text x="${bx + bw / 2}" y="${by + bh / 2 + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="${st.fg}" font-family="inherit">${word}</text>`;
   });
   document.getElementById("radar").innerHTML = svg;
 
